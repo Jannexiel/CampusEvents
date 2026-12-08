@@ -1,0 +1,10 @@
+{
+  "files.exclude": {
+    "**/.dotnet-home": true,
+    "**/.nuget": true,
+    "**/bin": true,
+    "**/obj": true,
+    "**/.keys": true,
+    "**/CampusEvents.db*": true
+  }
+}
