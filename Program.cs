@@ -1,5 +1,6 @@
 using CampusEvents.Data;
 using CampusEvents.Models;
+using CampusEvents.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 // Application clock: production uses the system clock; tests replace it with a fixed clock.
 builder.Services.AddSingleton(TimeProvider.System);
+
+builder.Services.AddScoped<RegistrationService>();
 
 builder.Services.ConfigureApplicationCookie(options =>
 {

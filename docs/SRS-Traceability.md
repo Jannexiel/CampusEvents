@@ -109,3 +109,69 @@ Built-in browser, signed in as the seeded Organizer, 2026-12-08.
 | Notices | Success: `role="status"` with "Success:" label; redirected error: `role="alert"` |
 | Narrow viewport 375×812 | Manage and Delete: no horizontal scrolling; `.event-actions` wraps; buttons stack |
 | Desktop | No overflow; viewport reset to desktop after testing |
+
+## Lesson 07 — Participant Registration, Capacity, and Reliability
+
+Evidence recorded 2026-12-08 on branch `lesson-07`:
+
+- **Migration:** `AddParticipantRegistrations` was generated with `dotnet ef migrations add`, inspected, and applied to Development with `dotnet ef database update`.
+- **Build:** `dotnet build` finished with 0 warnings and 0 errors.
+- **Tests:** `dotnet test` passed **69 / 69**. The run discovered 69 cases and skipped none. Each test uses an isolated, migrated SQLite database and a fixed clock of 2026-04-15 16:00 UTC in a UTC−04 zone.
+- **Manual matrix:** **43 OK / 0 FAIL** against Development at http://localhost:5299.
+- **Lock observation:** two sessions were observed against the same database.
+- **Browser:** keyboard and viewport checks in the built-in browser.
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| `UC-003`; `FR-REG-001`–`FR-REG-005`; `BR-REG-001`–`BR-REG-004` | `Registration`, `RegistrationService`, protected Register POST, unique `(UserId, EventId)` index, `BEGIN IMMEDIATE` transaction | Service: `DraftEvent_IsUnavailable`, `SameUser_CannotRegisterTwice`, `CompetingRequests_ForLastSeat_OnlyOnePersists`, `CancelledEvent_IsUnavailable`, `ExactStart_Register_IsUnavailable`. HTTP: `Register_ValidPost_PersistsAndConfirms`, `Register_DraftPost_ExplainsUnavailability`, `Register_RequiresAuthenticationAndAntiforgery`. Manual: Event 40 at Capacity 2 → current 1 / remaining 1. Duplicate refused with 1 row. Third user refused when full with 2 rows. Draft 41, Cancelled 42 and started 43 refused with 0 rows. Simultaneous final-seat POSTs on Event 48 → 1 Success / 1 Full, 1 row | VERIFIED FOR LESSON SLICE | Final seat verified with real concurrent requests and committed rows |
+| `UC-004`; `FR-REG-006`–`FR-REG-008`; `BR-REG-005`–`BR-REG-006` | Mine, owner-scoped Cancel, derived counts | `OwnCancellation_DoesNotDeleteAnotherUsersRegistration`; `ExactStart_OwnCancellation_IsRefusedAndRowRemains`. Manual: each user sees only their own rows. Foreign Registration 3 → 404, row intact. Own cancel → count 1 → 0. Started Event 45 refused. Cancelled Event 46 before its start → allowed | VERIFIED FOR LESSON SLICE | Exact-start refusal verified with the fixed clock |
+| `FR-SRH-004`; `FR-SRH-008` | `EventDetailsViewModel`, persisted counts; Published/Cancelled Details retained | `Details_PublishedEvent_ProvidesCurrentAvailabilityModel`; `Details_DraftOrMissing_ReturnsEventNotFoundWith404`; manual Details counts; Cancelled 42 → 200; Draft and missing → 404 | VERIFIED FOR LESSON SLICE | Index query and 10/25/50 paging unchanged (catalog tests + manual) |
+| `FR-EVT-011`; `BR-EVT-008` | Transactional Draft `DeleteConfirmed` + Registration existence check | `DraftDelete_WithRegistration_IsRefused`. Manual: a Draft with an anomalous Registration → refused, both rows kept. After removing that Registration, the same Draft was deleted | VERIFIED FOR LESSON SLICE | Ownership and Draft guard retained (Lesson 6 tests pass) |
+| `FR-EVT-004`; `FR-EVT-006`; `BR-EVT-009` | Owned Edit transaction + current-count Capacity floor | `PublishedCapacity_BelowCurrentCount_IsRejected`; `RegisterAndCapacityEdit_OrderedWritesPreserveInvariant` ×2; `RegisterAndCapacityEdit_CompetingPostsPreserveInvariant`; `CapacityReductionHoldingLock_ThenRegistration_RecountsAndIsFull`. Manual: Event 40 Capacity 1 → field error "…(2)", values retained, row unchanged. Capacity 3 → accepted with owner/status kept. Simultaneous Register + Edit on Event 49 → count 2 / Capacity 2 with matching feedback | VERIFIED FOR LESSON SLICE | Inherited Edit behavior re-verified by Lesson 5–6 tests |
+| `NFR-REL-001`–`NFR-REL-003`; `AC-005`; `AC-009` | SQLite persistence, FK/unique constraints, coordinated writers, controlled rejections | `RelationalConstraints_RejectInvalidRows` ×3; competing tests; lock observation | PARTIAL | Verified for Register, Edit and Delete. Lesson 9 coordinates Cancel with Event edits |
+| `AC-004` | Participant Register, Mine, Cancel | Manual matrix plus keyboard browser flow (Register → View My Registrations → Cancel My Registration) | VERIFIED FOR LESSON SLICE | See the focus-visibility observation below |
+| `AC-010` | Cumulative suite plus registration tests | 69 discovered / 69 executed / 69 passed / 0 skipped | PARTIAL | Administrator scope pending |
+| `FR-ACC-006` | Participant/Organizer authorization retained | Previous role tests plus new ownership tests; manual: Participant → AccessDenied on Manage; anonymous Register → Login | PARTIAL | Full acceptance includes Administrator scope |
+
+### Manual verification matrix — observed results
+
+| Scenario | Observed result |
+| --- | --- |
+| Valid enrollment and availability | Event 40 (Published, 2026-12-23 10:00, Capacity 2, 0 rows) showed current 0 / remaining 2. Register by Participant 1 → 302 to Details with "Registration confirmed.", current 1 / remaining 1, and 1 row |
+| Duplicate enrollment | Second POST → "You are already registered for this Event."; still 1 (User, Event) row; unique index `IX_Registrations_UserId_EventId` present |
+| Full Event | Participant 2 took the last place (current 2 / remaining 0). Details showed "No places are currently available." to Participant 3, and a direct POST was refused with 2 rows kept |
+| Ineligible Event | Draft 41, Cancelled 42 and started 43 (2026-12-07 09:00) → each redirected to `/Events` with "Registration is unavailable for this Event."; 0 rows. Draft Details → 404. The exact-start case was verified with the fixed clock |
+| Anonymous or tokenless POST | Anonymous → 302 to `/Account/Login?ReturnUrl=…`; authenticated without token → 400; no rows |
+| My Registrations scope | Participant 1 saw only Event 40, Participant 2 saw Events 40 and 44, and Participant 3 saw the empty message. Database counts matched |
+| Cancel own row before start | Participant 2 cancelled Registration 3 → redirected to Mine with success; row removed; Details 44 went from current 1 / remaining 9 to 0 / 10 |
+| Cancel foreign Registration ID | Participant 1 POST Cancel 3 (owned by Participant 2) → 404; row unchanged |
+| Cancel after start | Event 45 was moved to a past start → refusal "A Registration can be cancelled only before the Event begins."; row kept |
+| Cancelled Event before start | Event 46 Details showed the cancellation notice and no Register button. Cancelling the own Registration was allowed and removed the row |
+| Draft deletion guard | Draft with an anomalous Registration inserted directly → "This Draft Event cannot be deleted while current Registrations exist."; both rows kept. After that Registration was removed, the Draft was deleted |
+| Published Capacity floor | Event 40 (2 rows) Edit to Capacity 1 → 200 with "Capacity cannot be lower than the current registration count (2)."; values retained; row unchanged |
+| Valid Capacity update | Capacity 3 accepted; owner `seed-organizer-001` and Published status unchanged; 2 ≤ 3 |
+| Competing final seat | Event 48 (Capacity 1): two POSTs released together → Participant 1 "Registration confirmed.", Participant 2 "No places are currently available."; 1 row |
+| Register versus Edit | Event 49 (Capacity 2, 1 row): simultaneous Register + Edit to Capacity 1 → count 2 / Capacity 2; Edit returned 200 with the floor error; Register was confirmed |
+| Regression | Page sizes 10/25/50 → 200 and 1 → 400; search and Category retained; Cancelled Details → 200; Draft and missing → 404; anonymous Details shows "Login to Register" (`returnUrl=%2FEvents%2FDetails%2F44`); Publish and Cancel work; Participant on Manage → AccessDenied; GET Logout → 405 and POST Logout → 302 |
+
+### Lock coordination with two sessions
+
+The test used Event 50 (Capacity 5) in the Development database.
+
+- **Session A:** a separate SQLite connection ran `BEGIN IMMEDIATE`, read `SELECT Id, Capacity FROM Events WHERE Id = 50` (returned `50|5`) at 21:52:12.404, held the lock for 8 s, and ran `COMMIT` at 21:52:20.450.
+- **Session B:** the app's Register POST, sent at 21:52:12.499. It was still pending after 3 s, with 0 rows. It completed at 21:52:20.608, after waiting 8.11 s, with a redirect and "Registration confirmed."; 1 row.
+
+### Browser verification
+
+Built-in browser, signed in as the seeded Organizer (an authenticated user can register), 2026-12-08.
+
+| Check | Observed result |
+| --- | --- |
+| Details 44 | Capacity 10, current 0, remaining 10; Register is a POST form with an antiforgery token; the nav shows My Registrations |
+| Keyboard Register | Tab reaches **Register**; Enter → "Success: Registration confirmed.", current 1 / remaining 9, "View My Registrations" |
+| Keyboard Mine/Cancel | Tab → View My Registrations (visible dark outline), Enter → Mine. Tab → View Event → **Cancel My Registration** (visible black outline), Enter → success message and the empty state |
+| Focus visibility (observation) | **Register (`button-primary`)** receives `:focus-visible`, but the inherited Lesson 6 rule `outline: 3px solid currentColor` resolves to white on the white page, so the outline is not visible. `button-secondary` and `button-danger` outlines are visible. The lesson's CSS was not changed (only the Registration list layout was added) |
+| Login to Register | Anonymous Details: `<a class="button-primary" href="/Account/Login?returnUrl=%2FEvents%2FDetails%2F44">Login to Register</a>` |
+| 375 px viewport | Details 44 and Mine (one item): no horizontal scrolling (scrollWidth 371); actions wrap inside the card |
+
+> **Environment notes:** SQLite has no `UPDLOCK, HOLDLOCK`. `BeginTransactionAsync()` in Microsoft.Data.Sqlite issues `BEGIN IMMEDIATE`, which takes the database write lock before the Event is read. The coordination resource is therefore the database rather than one Event row: it is coarser, but it gives the same final-seat and Capacity-floor guarantee. The unique-violation filter uses SQLite codes 19/2067 instead of SQL Server 2601/2627. The migration was generated with `--configuration Lesson07` so that the open app instances do not lock `bin\Debug`.
