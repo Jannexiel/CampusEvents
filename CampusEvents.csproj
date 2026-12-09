@@ -21,5 +21,12 @@
     <EmbeddedResource Remove="CampusEvents.Tests\**" />
     <None Remove="CampusEvents.Tests\**" />
   </ItemGroup>
+  <!-- Generated release/CI output lives under the repository root; keep it out of the web project. -->
+  <ItemGroup>
+    <Compile Remove="artifacts\**;publish\**;test-results\**" />
+    <Content Remove="artifacts\**;publish\**;test-results\**" />
+    <EmbeddedResource Remove="artifacts\**;publish\**;test-results\**" />
+    <None Remove="artifacts\**;publish\**;test-results\**" />
+  </ItemGroup>
 </Project>
 

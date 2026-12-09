@@ -14,7 +14,7 @@ using Xunit;
 
 namespace CampusEvents.Tests;
 
-public class OrganizerEventHttpTests
+public partial class OrganizerEventHttpTests
 {
     private const string OwnerEmail = "owner@example.test";
     private const string OtherEmail = "other@example.test";
@@ -29,7 +29,8 @@ public class OrganizerEventHttpTests
         return clock;
     }
 
-    private static WebApplicationFactory<Program> CreateHost(IsolatedSqliteDatabase database, FakeTimeProvider clock)
+    private static WebApplicationFactory<Program> CreateHost(IsolatedSqliteDatabase database, TimeProvider clock,
+        Action<IWebHostBuilder>? configure = null)
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -41,6 +42,7 @@ public class OrganizerEventHttpTests
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(clock);
             });
+            configure?.Invoke(builder); // Lesson 9: test-specific settings (limiter window, log capture, gates).
         });
     }
 

@@ -6,3 +6,8 @@ obj/
 CampusEvents.db
 CampusEvents.db-shm
 CampusEvents.db-wal
+artifacts/
+publish/
+test-results/
+*.trx
+cems-release.zip

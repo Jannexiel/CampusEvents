@@ -32,10 +32,7 @@ public class RegistrationService
         // coordinated writer (Register, Edit, DeleteConfirmed) makes its decision one at a time.
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        var eventItem = await _context.Events.FromSqlInterpolated($@"
-                SELECT *
-                FROM ""Events""
-                WHERE ""Id"" = {eventId}").SingleOrDefaultAsync();
+        var eventItem = await EventWriteLock.LoadAsync(_context, eventId);
 
         if (eventItem is null)
         {
