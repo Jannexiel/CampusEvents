@@ -34,6 +34,14 @@
                         {
                             <li><a class="site-nav-link" asp-controller="Events" asp-action="Manage">Organizer Events</a></li>
                         }
+                        @if (User.IsInRole(RoleNames.Administrator))
+                        {
+                            <li>
+                                <a class="site-nav-link" asp-controller="Admin" asp-action="Index">
+                                    Administration
+                                </a>
+                            </li>
+                        }
                     }
                 </ul>
 

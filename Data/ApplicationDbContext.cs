@@ -11,6 +11,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Event> Events => Set<Event>();
     public DbSet<Registration> Registrations => Set<Registration>();
 
+    // SQLite: NOCASE compares ASCII letters case-insensitively (SQL Server used SQL_Latin1_General_CP1_CI_AS).
+    public const string CategoryNameCollation = "NOCASE";
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -21,8 +24,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         modelBuilder.Entity<Category>(entity =>
         {
+            entity.Property(category => category.Name).IsRequired().HasMaxLength(100).UseCollation(CategoryNameCollation);
+
             entity.HasIndex(category => category.Name).IsUnique();
-            entity.Property(category => category.Name).HasMaxLength(80).IsRequired();
         });
 
         modelBuilder.Entity<Event>(entity =>

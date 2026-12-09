@@ -175,3 +175,68 @@ Built-in browser, signed in as the seeded Organizer (an authenticated user can r
 | 375 px viewport | Details 44 and Mine (one item): no horizontal scrolling (scrollWidth 371); actions wrap inside the card |
 
 > **Environment notes:** SQLite has no `UPDLOCK, HOLDLOCK`. `BeginTransactionAsync()` in Microsoft.Data.Sqlite issues `BEGIN IMMEDIATE`, which takes the database write lock before the Event is read. The coordination resource is therefore the database rather than one Event row: it is coarser, but it gives the same final-seat and Capacity-floor guarantee. The unique-violation filter uses SQLite codes 19/2067 instead of SQL Server 2601/2627. The migration was generated with `--configuration Lesson07` so that the open app instances do not lock `bin\Debug`.
+
+## Lesson 08 — Organizer Oversight and Administrator Workflows
+
+Evidence recorded 2026-12-08 on branch `lesson-08`:
+
+- **Preflight:** Development Categories had no case-insensitive duplicates after trimming and no names longer than 100 characters.
+- **Migration:** `EnforceCategoryNameUniqueness` was generated with `dotnet ef`, inspected, and applied. `Categories.Name` is now `TEXT COLLATE NOCASE NOT NULL` with the unique index `IX_Categories_Name`. Events per Category were preserved (1=46, 2=2, 3=1), and `PRAGMA foreign_key_check` reported no violations.
+- **Build:** `dotnet build` finished with 0 warnings and 0 errors.
+- **Tests:** `dotnet test` passed **96 / 96**. The run discovered 96 cases and skipped none, using isolated migrated SQLite databases and the fixed UTC−04 clock.
+- **Manual matrix:** **54 OK / 0 FAIL** against Development.
+- **Browser:** the built-in browser was checked with the seeded Organizer and Administrator sessions.
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| `UC-006`, `FR-REG-009`, `FR-REG-010` | `OrganizerRegistrationViewModel`, authorized Event lookup (owner OR Administrator, behind `[Authorize(Roles = Organizer)]`), read-only `Registrations.cshtml`, Manage link | `OrganizerOversight_OwnerForeignAndDualRoleScopesAreEnforced`; `RegistrationLinks_ReflectIndependentRolesAndOwnerScope`; `DualRole_SeesEveryParticipantContact_OrdinaryOrganizerStillRefused`. Manual: Event 52 (Capacity 4) showed 2 names and emails, current 2 / remaining 2, no forms, rows unchanged. Organizer B → 404 with no data. Dual-role → 200 | VERIFIED FOR LESSON SLICE | Includes the SRS exception for Organizer+Administrator |
+| `FR-ADM-001`, `BR-AUT-003`, `BR-AUT-004` | `AdminController`, `AdminUsersController`, `AdminCategoriesController` with class-level `[Authorize(Roles = Administrator)]` | `AdminRoutes_RequireAdministrator` ×4. Manual: for all 4 routes, anonymous → Login, Participant and Organizer → AccessDenied, Administrator → 200 | VERIFIED FOR LESSON SLICE | Real HTTP requests with each role |
+| `FR-ADM-002`, `UC-007` | `GrantOrganizer` / `RemoveOrganizer` for existing users | `OrganizerRole_GrantAndRemoveChangeMembershipOnly`. Manual: Participant 3 grant → new session Manage 200. Repeated grant or remove → controlled message. Remove → new session AccessDenied; Event 58 kept its OrganizerId; account unchanged. Unknown Id → 404 | VERIFIED FOR LESSON SLICE | Only the Organizer role changes. Observed: the session issued before the removal still reached Manage (200) until sign-in again |
+| `FR-ADM-003`, `UC-008` | All-Event Admin query (all owners and statuses), 10/25/50 pages, stable `(StartDateTime, Id)` order, 400 for an invalid size | `AdminEvents_EmptyAndFirstPageBoundaries_AreExplicit` ×4 (0/1/10/11); `AdminEvents_PaginatesAcrossAllOwnersAndStatuses_WithStablePageState` (57 Events). Manual: sizes 10/25/50, size 7 → 400, page 999 → last page, Draft/Published/Cancelled from several Organizers | VERIFIED FOR LESSON SLICE | Public and Organizer query scopes unchanged |
+| `FR-ADM-004`, `FR-EVT-010`, `UC-008` | `CancelEvent` POST with `TimeProvider`; owner never changed | `AdminCancel_FuturePublishedOtherOwnersEvent_RetainsOrganizerId`; `AdminCancel_MissingAntiforgeryTokenIsRejected`; `AdminCancel_RejectsInvalidStateAndTime` ×4 (including exact start). Manual: Event 53 of Organizer B went 1 → 2 with the same OrganizerId. Draft 54, Cancelled 55 and started 56 refused. No token → 400. Cancel from page 2 → redirect keeps `page=2&pageSize=25` | VERIFIED FOR LESSON SLICE | Concurrent-Edit coordination is deferred to Lesson 9, per the lesson |
+| `FR-ADM-005`, `FR-ADM-006`, `BR-CAT-001` | Category forms, collation pre-check, `NOCASE` collation + unique index migration | `Categories_CaseVariantNamesConflict`; `CategoryDatabase_UniqueIndexRejectsCaseVariants` (SQLite 19/2067); `CategoryCreate_InputBoundariesAndNormalization` ×3. Manual: Technology created; "technology" rejected with the value retained; Technology → ARTS rejected; same-name Edit accepted | VERIFIED FOR LESSON SLICE | `NOCASE` folds only ASCII letters |
+| `FR-ADM-007`, `BR-CAT-002` | Confirmation GET, guarded POST, Restrict FK | `CategoryDelete_ReferencedRefusedAndUnusedSucceeds`; `CategoryDeletion_EvidenceRecord_ReferencedEventUnchanged`. Manual: Academic (53 Events) GET shows the in-use alert and no button; direct POST refused, rows intact; unused Arts deleted after GET → POST | VERIFIED FOR LESSON SLICE | The FK (`ON DELETE RESTRICT`) is the final backstop |
+| `FR-ACC-006`, `AC-006`, `AC-007` | Participant/Organizer protection retained; Administrator operations added | Cross-role HTTP tests above plus retained Lesson 4–7 tests; manual role-route matrix | PARTIAL | Project-wide reconciliation is pending for Lesson 9 |
+| `AC-005`, `AC-009`, `AC-010` | Constraints, controlled refusals, new and retained tests | Migration output; 96 / 96 runner result; manual 54 / 54 | PARTIAL | Cumulative critical cases recorded; the final project-wide status belongs to Lesson 9 |
+
+### Manual verification matrix — observed results
+
+| Scenario | Observed result |
+| --- | --- |
+| Owned registration view | Organizer A (seed), Event 52 at Capacity 4 with 2 Registrations: names and emails visible, current 2 / remaining 2, no forms, Registration rows identical before and after. The Manage card links to `/Events/Registrations/52` |
+| Forged ownership | Organizer B (`organizerb-l8-…`) → `/Events/Registrations/52` → 404 with no names or emails |
+| Dual-role exception | `dualrole-l8-…` (Organizer + Administrator) → 200 with both participants; B still gets 404 |
+| Role-protected routes | `/Admin`, `/Admin/Events`, `/AdminUsers`, `/AdminCategories`: anonymous 302 → Login; Participant and Organizer 302 → AccessDenied; Administrator 200 |
+| Cross-owner cancellation | Event 53 of B: status 1 → 2, OrganizerId unchanged, other columns identical; redirect `/Admin/Events?page=1&pageSize=10` |
+| Ineligible cancellation | Draft 54 and Cancelled 55 → "Only a Published Event can be cancelled."; started 56 → "…only before it starts."; rows unchanged. Missing Id → 404. Exact start covered with the fixed clock |
+| Anti-forgery rejection | Administrator POST without token → 400; Event 57 unchanged |
+| Organizer grant and removal | Covered by the `FR-ADM-002` row above, which records the new-session behavior and the stale-cookie observation |
+| Category uniqueness | Covered by the `FR-ADM-005` row; SQLite shows `IX_Categories_Name` as UNIQUE and the column as `COLLATE NOCASE` |
+| Category deletion | Covered by the `FR-ADM-007` row |
+| Admin oversight paging | 58 Events at the time of the browser check (56 during the matrix); sizes 10/25/50 OK; 7 → 400; page 999 → last page; Event 29 cancelled from page 2 kept `page=2&pageSize=25` and its owner. Administrator-only sees no Registration links and gets AccessDenied on that route; dual-role has a link on every card and can open a foreign Event |
+| Inherited regressions | Catalog 10/25/50 and size 1 → 400; Cancelled Details 200; Participant Register/Mine/Cancel; Organizer Edit/Publish/Cancel/Delete — all OK |
+
+The development database had 56–58 Events during the run rather than exactly 57. The 57-Event case with identical starts is verified by the automated test.
+
+### Browser verification
+
+Built-in browser, 2026-12-08. The Organizer pages were checked with `organizer@campus.local` and the Administration pages with `admin@campus.local`.
+
+| Check | Observed result |
+| --- | --- |
+| Manage links | All 52 owned cards (7 Draft, 38 Published, 7 Cancelled) start with **View Registrations** |
+| Registrations page | h1, Event h2, Capacity 4 / 2 / 2, `section aria-labelledby="participant-list-heading"`, two participant cards, no forms. Tab → "Back to My Events" with a visible focus outline |
+| Admin navigation | Admin nav shows **Administration** and no Organizer link |
+| Keyboard paging | `/Admin/Events`: the select is labelled "Events per page"; ArrowDown + Tab + Enter → `?pageSize=25`, "Showing 1–25 of 58 Events.", "Page 1 of 3"; 19 Cancel forms; 0 Registration links (Administrator-only) |
+| Focus | **Cancel Event** (`button-danger`): visible black outline. **Keep Category** link: visible blue outline. **Manage Events** and the other `button-primary` controls receive `:focus-visible`, but the inherited rule draws a white outline on the white page (same observation as Lesson 7) |
+| Category form | The "Category name" label is associated with the input. Typing "technology" + Enter → "A Category with this name already exists." below the field, value retained, `input-validation-error` class. The message is not linked with `aria-describedby` |
+| In-use delete | Academic: `role="alert"` "This Category is currently used by one or more Events and cannot be deleted.", no delete button; Tab → Keep Category |
+| 375 px | `/Admin`, `/Admin/Events` (pages 1 and 2), `/AdminUsers`, `/AdminCategories` (Create, Edit, Delete) and `/Home/Privacy`: no horizontal scrolling; all controls labelled; every POST form carries an antiforgery token |
+
+> **Environment notes (SQLite):**
+>
+> - The Category collation is `NOCASE` instead of `SQL_Latin1_General_CP1_CI_AS`. It ignores case only for ASCII letters.
+> - The `HasMaxLength(100)` limit is model metadata only; SQLite `TEXT` does not enforce length, so `[StringLength(100)]` is the enforcing layer.
+> - SQLite does not put the index or FK name in its errors. The handlers therefore check `19/2067` plus `Categories.Name` for uniqueness, and `19/1811` or `19/787` plus "FOREIGN KEY" for the in-use delete.
+> - The migration rebuilt the `Categories` table (SQLite cannot alter a column's collation), and EF Core did this automatically.
+> - The dual-role test account got Administrator through a direct SQL insert in the local environment, because the UI only manages Organizer.
