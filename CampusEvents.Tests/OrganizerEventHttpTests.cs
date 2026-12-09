@@ -403,23 +403,52 @@ public class OrganizerEventHttpTests
         Assert.Equal(unrelatedBefore, EventFields(await ReadEventAsync(database, unrelated)));
     }
 
-    // Lesson 4 regression kept alongside the Organizer suite: a state-changing POST without a token is rejected.
+    // Guided exercise: attempt ownership and protected-field tampering.
+    // Two SQL-backed Organizers each own a separate Draft. A valid-looking Edit aimed at the
+    // other Organizer's route ID is refused, and forged OrganizerId/Status fields on Create are ignored.
     [Fact]
-    public async Task Create_PostWithoutAntiforgeryToken_IsRejected()
+    public async Task Tampering_ForeignRouteIdAndForgedCreateFields_AreRejectedOrIgnored()
     {
         await using var database = await IsolatedSqliteDatabase.CreateAsync();
         using var host = CreateHost(database, FixedClock());
-        await AccountsAsync(host);
+        var (ownerId, otherId) = await AccountsAsync(host);
         var category = await CategoryAsync(database);
+        var ownerDraft = await EventAsync(database, category, ownerId, "Owner Draft", EventStatus.Draft);
+        var otherDraft = await EventAsync(database, category, otherId, "Other Organizer Draft", EventStatus.Draft);
+        var ownerBefore = EventFields(await ReadEventAsync(database, ownerDraft));
+        var otherBefore = EventFields(await ReadEventAsync(database, otherDraft));
+
+        // Role membership is a separate decision from the owner predicate: both accounts are Organizers.
+        using (var scope = host.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.True(await users.IsInRoleAsync((await users.FindByIdAsync(ownerId))!, RoleNames.Organizer));
+            Assert.True(await users.IsInRoleAsync((await users.FindByIdAsync(otherId))!, RoleNames.Organizer));
+        }
 
         using var browser = Browser(host);
         await SignInAsync(browser, OwnerEmail);
-        var fields = ValidFields(category, "");
-        fields.Remove("__RequestVerificationToken");
-        var result = await SendFormAsync(browser, "/Events/Create", fields);
-        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
 
+        // 1) Valid-looking Edit using the other Organizer's route ID, with a token from an authorized GET.
+        var editFields = ValidFields(category, await FormTokenAsync(browser, $"/Events/Edit/{ownerDraft}"));
+        editFields["Title"] = "Hijacked Title";
+        var edit = await SendFormAsync(browser, $"/Events/Edit/{otherDraft}", editFields);
+        Assert.Equal(HttpStatusCode.NotFound, edit.StatusCode);
+
+        // 2) Create with unexpected protected fields.
+        var createFields = ValidFields(category, await FormTokenAsync(browser, "/Events/Create"));
+        createFields["OrganizerId"] = otherId;
+        createFields["Status"] = "Published";
+        var create = await SendFormAsync(browser, "/Events/Create", createFields);
+        Assert.Equal("/Events/Manage", Location(create).AbsolutePath);
+
+        // Before/after database evidence.
+        Assert.Equal(otherBefore, EventFields(await ReadEventAsync(database, otherDraft)));
+        Assert.Equal(ownerBefore, EventFields(await ReadEventAsync(database, ownerDraft)));
         await using var db = database.CreateContext();
-        Assert.Equal(0, await db.Events.CountAsync());
+        Assert.Equal(3, await db.Events.CountAsync());
+        var created = await db.Events.AsNoTracking().SingleAsync(e => e.Title == "Robotics Workshop");
+        Assert.Equal(ownerId, created.OrganizerId);
+        Assert.Equal(EventStatus.Draft, created.Status);
     }
 }
