@@ -27,6 +27,9 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 })
 .AddEntityFrameworkStores<ApplicationDbContext>();
 
+// Application clock: production uses the system clock; tests replace it with a fixed clock.
+builder.Services.AddSingleton(TimeProvider.System);
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
@@ -61,3 +64,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
+
+// Exposes the entry point to WebApplicationFactory<Program> in CampusEvents.Tests.
+public partial class Program { }

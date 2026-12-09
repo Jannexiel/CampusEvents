@@ -78,4 +78,12 @@ public class AccountController(
         await signInManager.SignOutAsync();
         return RedirectToAction("Index", "Events");
     }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public IActionResult AccessDenied()
+    {
+        Response.StatusCode = StatusCodes.Status403Forbidden;
+        return View();
+    }
 }
