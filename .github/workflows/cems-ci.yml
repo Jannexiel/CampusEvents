@@ -1,0 +1,68 @@
+# CEMS Lesson 09: CI quality gate and reusable Release build.
+# PRs run this directly; the deployment workflow invokes it again on main (Lesson 10).
+# Adapted to this repository: the web project is CampusEvents.csproj at the repository root, the tests are in
+# CampusEvents.Tests/, the project targets net10.0 (built with the .NET 11 SDK), and the relational tests use
+# disposable SQLite database files instead of SQL Server LocalDB.
+name: CEMS CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-publish:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install .NET 11 SDK and the .NET 10 runtime used by the net10.0 target
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Restore
+        run: dotnet restore .\CampusEvents.Tests\CampusEvents.Tests.csproj
+
+      - name: Build Release
+        run: dotnet build .\CampusEvents.Tests\CampusEvents.Tests.csproj -c Release --no-restore
+
+      - name: Run real relational (SQLite) and HTTP tests
+        run: dotnet test .\CampusEvents.Tests\CampusEvents.Tests.csproj -c Release --no-build --logger 'trx;LogFileName=CemsCi.trx' --results-directory .\test-results
+
+      - name: Upload test-results evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cems-test-results-${{ github.run_id }}
+          path: test-results/*.trx
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish the checked Release revision
+        run: dotnet publish .\CampusEvents.csproj -c Release --no-build -o .\publish
+
+      - name: Package Release artifact and record SHA-256
+        shell: pwsh
+        run: |
+          Compress-Archive -Path .\publish\* -DestinationPath .\cems-release.zip -Force
+          $digest = (Get-FileHash .\cems-release.zip -Algorithm SHA256).Hash
+          "Build commit: $env:GITHUB_SHA" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Release ZIP SHA-256: $digest" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          Write-Host "Release ZIP SHA-256: $digest"
+
+      - name: Upload Release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cems-release-${{ github.sha }}
+          path: cems-release.zip
+          if-no-files-found: error
+          retention-days: 14
