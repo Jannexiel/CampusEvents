@@ -3,12 +3,14 @@ using CampusEvents.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace CampusEvents.Controllers;
 
 public class AccountController(
     UserManager<ApplicationUser> userManager,
-    SignInManager<ApplicationUser> signInManager) : Controller
+    SignInManager<ApplicationUser> signInManager,
+    ILogger<AccountController> logger) : Controller
 {
     [HttpGet]
     [AllowAnonymous]
@@ -16,6 +18,7 @@ public class AccountController(
 
     [HttpPost]
     [AllowAnonymous]
+    [EnableRateLimiting("account-post")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
@@ -46,6 +49,7 @@ public class AccountController(
 
     [HttpPost]
     [AllowAnonymous]
+    [EnableRateLimiting("account-post")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginViewModel model)
     {
@@ -65,6 +69,11 @@ public class AccountController(
 
             return RedirectToAction("Index", "Events");
         }
+
+        // Security event: no submitted email, password or account-existence detail is recorded.
+        logger.LogInformation(
+            "Security action {Action} by {ActorId} on {TargetType}/{TargetId}: {Outcome}; trace {TraceId}",
+            "SignIn", "anonymous", "Account", "-", "Failed", HttpContext.TraceIdentifier);
 
         ModelState.AddModelError(string.Empty, "Invalid login attempt.");
         return View(model);
