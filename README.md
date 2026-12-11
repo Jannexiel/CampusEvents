@@ -1,8 +1,8 @@
 # CampusEvents
 
-> Estado: Lección 2 (datos relacionales y catálogo público de eventos con EF Core y SQLite).
+> Estado: Lección 3 (búsqueda, filtros, paginación y view models).
 
-Aplicación ASP.NET Core MVC (CEMS) para descubrir eventos del campus. Incluye un catálogo público respaldado por EF Core y SQLite y fichas de evento.
+Aplicación ASP.NET Core MVC (CEMS) para descubrir eventos del campus. Incluye un catálogo público respaldado por EF Core y SQLite, búsqueda, filtro por categoría, paginación y fichas de evento.
 
 ## Requisitos
 
@@ -25,5 +25,5 @@ dotnet run
 
 ## Rutas principales
 
-- `/Events` — catálogo público de eventos futuros publicados
+- `/Events` — catálogo público de eventos futuros publicados (`search`, `categoryId`, `page`, `pageSize` = 10, 25 o 50; otro valor explícito devuelve HTTP 400)
 - `/Events/Details/{id}` — ficha de evento; un id inexistente o no publicado devuelve HTTP 404
