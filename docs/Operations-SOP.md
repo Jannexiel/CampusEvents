@@ -116,6 +116,19 @@ az webapp deploy -g rg-cems-jannexiel -n cems-jannexiel --src-path ~/cems-releas
 | Migration head on target | `20261211004534_InitialSqlServer` |
 | Operator / approver | J. Victoria (student operator); budget approval: student, instructor fallback not used |
 | Smoke / acceptance | `/Events`, `/`, `/Account/Login` 200 right after deploy; full live checklist in `Project1-Traceability.md` (Lesson 10 section) |
-| Hybrid run | Configured; **not executed** at the time of this record (needs merge to `main`) |
+| Hybrid run | Superseded by the pipeline release below |
 
 > The Cloud Shell ZIP and the CI ZIP have different digests because they are separate builds (different timestamps and build hosts). The deployed digest is the Cloud Shell one recorded above.
+
+## Release record (Lesson 10, hybrid pipeline deployment — current)
+
+| Field | Value |
+| --- | --- |
+| Date | 2026-12-11 ~04:57 UTC |
+| Source | `main`, commit `c15886eadcd4f0f126015587fe43be0cd3a95aee` (PR #4 on top of PR #3 `3a4f49a`, both squash-merged after CI passed) |
+| Pipeline | [CEMS Azure Deploy #2](https://github.com/Jannexiel/CampusEvents/actions/runs/48716241275): `ci / build-test-publish` 4m14s (127/127) → `Deploy tested Release ZIP` 1m39s → **Success** |
+| Artifact | `cems-release-c15886e…`; Release ZIP SHA-256 `C4EDE189BB78027A0C2FF978AFC6461EF7349405FB660D217EA38A675F341C9E` (checksum re-verified in the deploy job) |
+| Smoke | HTTPS `/Events` responded; summary "Live deployed URL: https://cems-jannexiel.azurewebsites.net", "Deployed commit: c15886e…" |
+| Schema | Unchanged (`20261211004534_InitialSqlServer`); no migration needed for this release |
+| Post-deploy check | Existing Event, Category, Registration and Administrator session intact |
+| Failed attempts (kept as evidence) | [Run #1](https://github.com/Jannexiel/CampusEvents/actions/runs/48714575639): OIDC subject mismatch (immutable-ID subject) → federated credential corrected; re-run: action could not resolve the Web App without listing rights → `resource-group-name` added (PR #4). In both failures the deploy step never uploaded anything, so the live release stayed on the manual build |

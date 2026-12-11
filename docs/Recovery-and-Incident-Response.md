@@ -102,10 +102,10 @@ The tabletop record for this scenario is in [`Lesson09-Exercises.md`](Lesson09-E
 | Step | Azure equivalent |
 | --- | --- |
 | R0–R2 | `https://cems-jannexiel.azurewebsites.net/Events`; App Service logs (`az webapp log download` or Log stream). Never paste connection strings or cookies into tickets |
-| R1 | Deployed artifact: `Operations-SOP.md` Lesson 10 release record (commit `5fe0d93`, SHA-256 `708bf223…bbe74`) or the `CEMS Azure Deploy` run summary |
+| R1 | Deployed artifact: the latest `CEMS Azure Deploy` run summary ("Deployed commit") and `Operations-SOP.md` release records (current: `c15886e`, CI ZIP `C4EDE189…341C9E`; previous manual: `5fe0d93`, `708bf223…bbe74`) |
 | R3 | Check the `ConnectionStrings__DefaultConnection` setting **exists** (do not print it); SQL firewall rules for the **current** Web App outbound IPs; free-offer database may be **auto-paused** after the monthly free limit (expected, not an outage of the code) |
 | R4 | `SELECT MigrationId FROM __EFMigrationsHistory` as `cemsadmin`; expected `20261211004534_InitialSqlServer` |
 | R5–R7 | Azure SQL point-in-time restore **to a new database name** in the same server, validate, then switch the connection string. Never restore over `cemsdb` first |
-| Code rollback | Redeploy the previous ZIP with `az webapp deploy`, or revert on `main` so the pipeline redeploys. **Replacing the ZIP does not undo a migration**: schema changes stay until a reviewed down-migration or a database restore |
+| Code rollback | Redeploy the previous ZIP with `az webapp deploy` (the previous CI artifact can be downloaded from its run), or revert on `main` so the pipeline redeploys. **Replacing the ZIP does not undo a migration**: schema changes stay until a reviewed down-migration or a database restore |
 
 **Rehearsal status (Lesson 10):** an Azure point-in-time restore was **not executed** (no second database was created, to keep cost at zero). The isolated SQLite restore rehearsal from Lesson 9 remains the executed evidence. Status: **UNEXECUTED on Azure**.

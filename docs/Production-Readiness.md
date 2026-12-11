@@ -241,7 +241,7 @@ Sections 1–9 above are the Lesson 9 register and stay unchanged. This section 
 | SQL server administrator / migration operator | `cemsadmin` (SQL auth) | DDL; apply EF migrations; create users | Not used by the app | Migrations applied twice (second run no-op) from Cloud Shell |
 | Application runtime principal | Contained user `cems_runtime` | `db_datareader` + `db_datawriter` | DDL (`CREATE TABLE` → Msg 262) | 10/10 setup checks 2026-12-10; live workflows ran with this user |
 | CEMS Administrator (application role) | Production Administrator account (e-mail kept out of the repository), created by `bootstrap-admin` | Admin features in CEMS | Anything in Azure or SQL | Exactly one Administrator; command idempotent; no password in output |
-| GitHub deployment identity | `id-cems-github` via OIDC, subject `repo:Jannexiel/CampusEvents:ref:refs/heads/main` | Deploy to `cems-jannexiel` (**Website Contributor**, Web App scope) | Subscription-wide changes, SQL schema, secrets | `az role assignment list`: one assignment, Web App scope |
+| GitHub deployment identity | `id-cems-github` via OIDC, federated credential `github-main-immutable`, subject `repo:Jannexiel@188806767/CampusEvents@1477185916:ref:refs/heads/main` (immutable owner/repo IDs) | Deploy to `cems-jannexiel` (**Website Contributor**, Web App scope) | Subscription-wide changes, SQL schema, secrets, resource listing | `az role assignment list`: one assignment, Web App scope. Successful deploy run #2 on 2026-12-11. The legacy-subject credential was removed |
 
 ### 10.4 Network
 
@@ -255,12 +255,14 @@ Sections 1–9 above are the Lesson 9 register and stay unchanged. This section 
 | `OPS-PRIV` | Distinct runtime (`cems_runtime`), migration/admin (`cemsadmin`), CEMS Administrator and GitHub deployment identities. Runtime DDL refused | VERIFIED (host) |
 | `OPS-SECRETS` | Secrets in App Service settings only; HTTPS only, HTTP → 301, HSTS 30 days, TLS 1.2; key ring persists across restart. **Open:** antiforgery cookie lacks `Secure` on the host (see `Project1-Traceability.md`, `AC-011`) | PARTIAL |
 | `OPS-HTTP-LOG` | Host sink = App Service filesystem logs (owner: student operator, retention: platform default). Scan of 19 files: no passwords, connection strings, e-mails or cookie values | VERIFIED (host scan) / retention `BLOCKED—POLICY UNDECIDED` |
-| `OPS-SUPPLY` | Deployed commit `5fe0d93`, ZIP SHA-256 `708bf223…bbe74`; CI 127/127 for the lesson-10 code | VERIFIED |
+| `OPS-SUPPLY` | Current deployed commit `c15886e` (pipeline), CI ZIP SHA-256 `C4EDE189…341C9E`, checksum verified before deploy; earlier manual release `5fe0d93` / `708bf223…bbe74`; CI 127/127 | VERIFIED |
 | `OPS-RECOVERY` | Azure SQL automatic backups (local redundancy) exist for the database; no restore rehearsed on Azure | NOT EXECUTED on Azure (local rehearsal from Lesson 9 stands) |
 | `OPS-ACCOUNT` | Same code as Lesson 9; production budget not tuned for campus NAT | `BLOCKED—HOST POLICY` |
 
 ### 10.6 Cleanup plan
 
-Do **not** delete anything while the live URL is needed for grading. After grading and explicit approval: delete the resource group `rg-cems-jannexiel` (removes the Web App, plan, SQL server, database and the managed identity), delete the budget if no longer wanted, and remove the GitHub secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and the variable `AZURE_WEBAPP_NAME`. Deleting the resource group destroys the database irreversibly.
+Do **not** delete anything while the live URL is needed for grading. After grading and explicit approval: delete the resource group `rg-cems-jannexiel` (removes the Web App, plan, SQL server, database and the managed identity), delete the budget if no longer wanted, and remove the GitHub secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and the variables `AZURE_WEBAPP_NAME`, `AZURE_RESOURCE_GROUP`. Deleting the resource group destroys the database irreversibly.
+
+- Repository variables: `AZURE_WEBAPP_NAME=cems-jannexiel`, `AZURE_RESOURCE_GROUP=rg-cems-jannexiel` (non-secret). Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (identifiers only).
 
 **Decision (2026-12-11):** CEMS is deployed and verified on the course host for the bounded Lesson 10 scope. It is **not** a hardened public production service: the Secure-cookie finding, cross-region placement, F1 limits, undecided retention/RPO/RTO and named owners remain open.
