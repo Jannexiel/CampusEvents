@@ -4,10 +4,12 @@ Aplicación ASP.NET Core MVC/Razor renderizada en el servidor, con ASP.NET Core 
 
 ## Estructura del repositorio
 
-- `CampusEvents.csproj`: aplicación MVC (en la raíz del repositorio; no hay archivo `.slnx`)
+- `CampusEvents.sln`: solución con los dos proyectos (aplicación y pruebas)
+- `CampusEvents.csproj`: aplicación MVC (en la raíz del repositorio)
 - `CampusEvents.Tests/`: pruebas relacionales (SQLite aislado por prueba) y HTTP autenticadas (`WebApplicationFactory`)
 - `Migrations/`: historial de migraciones de EF Core (autoridad del esquema)
-- `docs/Project1-Traceability.md`: registro final de requisitos y aceptación (SRS v1.4.0)
+- `RTM.md`: matriz de trazabilidad de requisitos (RTM) consolidada, con el estado final de cada requisito
+- `docs/Project1-Traceability.md`: evidencia detallada de requisitos y aceptación (SRS v1.4.0), Lecciones 9 y 10
 - `docs/SRS-Traceability.md`: historial de evidencia lección por lección (Lecciones 5–8)
 - `docs/Production-Readiness.md`: registro de controles operativos (OPS-*), inventario de configuración, autoridades, datos
 - `docs/Operations-SOP.md`: procedimiento de despliegue (aprobar → preflight → cambio → verificar → responder)
@@ -27,6 +29,18 @@ Aplicación ASP.NET Core MVC/Razor renderizada en el servidor, con ASP.NET Core 
 | Base de datos | SQLite (archivo `CampusEvents.db`, ignorado por git); no se requiere SQL Server |
 
 > Diferencia con la lección: el curso usa SQL Server/LocalDB, `src/Cems` y `net11.0`. Este repositorio usa SQLite (permitido desde la Lección 2), el proyecto en la raíz y `net10.0`. Las adaptaciones están anotadas en `docs/Project1-Traceability.md`.
+
+## Clonar, restaurar, compilar y probar
+
+```powershell
+git clone https://github.com/Jannexiel/CampusEvents.git
+cd CampusEvents
+dotnet restore CampusEvents.sln
+dotnet build CampusEvents.sln
+dotnet test CampusEvents.sln
+```
+
+Como en la raíz hay una solución (`CampusEvents.sln`) y un proyecto (`CampusEvents.csproj`), indica siempre la solución en `restore`, `build` y `test`; sin argumento, `dotnet` no sabe cuál usar. Resultado esperado: 119 pruebas aprobadas y 8 omitidas (las de SQL Server, que solo corren si se define `CEMS_TEST_SQLSERVER`; en CI corren sobre LocalDB y pasan las 127).
 
 ## Configuración de Development (User Secrets)
 
@@ -58,8 +72,8 @@ Migraciones: `InitialCemsCatalog`, `AddIdentityAuthentication`, `AddParticipantR
 ## Pruebas automáticas
 
 ```powershell
-dotnet test .\CampusEvents.Tests\CampusEvents.Tests.csproj --list-tests
-dotnet test .\CampusEvents.Tests\CampusEvents.Tests.csproj
+dotnet test CampusEvents.sln --list-tests
+dotnet test CampusEvents.sln
 ```
 
 Cada prueba crea un archivo SQLite con nombre GUID en `%TEMP%`, aplica las migraciones reales y lo borra al terminar; nunca apuntan a `CampusEvents.db`. Reloj fijo: 2026-04-15 16:00 UTC en una zona UTC−04.
