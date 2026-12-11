@@ -1,0 +1,8 @@
+bin/
+obj/
+.dotnet-home/
+.nuget/
+.keys/
+CampusEvents.db
+CampusEvents.db-shm
+CampusEvents.db-wal
