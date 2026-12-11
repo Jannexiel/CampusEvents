@@ -1,17 +1,19 @@
 using CampusEvents.Models;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace CampusEvents.Data;
 
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-    : DbContext(options)
+    : IdentityDbContext<ApplicationUser>(options)
 {
-    public DbSet<ApplicationUser> Users => Set<ApplicationUser>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Event> Events => Set<Event>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.Entity<ApplicationUser>()
             .Property(user => user.DisplayName)
             .IsRequired();
