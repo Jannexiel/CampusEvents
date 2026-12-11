@@ -1,23 +1,36 @@
+using CampusEvents.Data;
+using CampusEvents.Models;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore;
 
 namespace CampusEvents.Controllers;
 
-public class EventsController : Controller
+public class EventsController(ILogger<EventsController> logger, ApplicationDbContext context) : Controller
 {
-    private readonly ILogger<EventsController> _logger;
-
-    public EventsController(ILogger<EventsController> logger)
+    public async Task<IActionResult> Index()
     {
-        _logger = logger;
+        logger.LogInformation("Loading published upcoming events.");
+
+        var now = DateTime.Now;
+        var events = await context.Events.AsNoTracking()
+            .Include(item => item.Category)
+            .Where(item => item.Status == EventStatus.Published && item.StartDateTime > now)
+            .OrderBy(item => item.StartDateTime).ThenBy(item => item.Id)
+            .ToListAsync();
+
+        return View(events);
     }
 
-    public IActionResult Index()
+    public async Task<IActionResult> Details(int id)
     {
-        _logger.LogInformation("Handling request for the CEMS Events page.");
-
-        var featuredEventTitle = "Sophomore's Bloodfest";
-
-        return View(model: featuredEventTitle);
+        var eventItem = await context.Events.AsNoTracking().Include(item => item.Category).Include(item => item.Organizer)
+            .SingleOrDefaultAsync(item => item.Id == id && item.Status == EventStatus.Published);
+        if (eventItem is null)
+        {
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            return View("EventNotFound");
+        }
+        return View(eventItem);
     }
 }

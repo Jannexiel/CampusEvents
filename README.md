@@ -1,12 +1,21 @@
 # CampusEvents
 
-> Estado: Lección 1 (SRS a MVC: primer corte vertical).
+> Estado: Lección 2 (datos relacionales y catálogo público de eventos con EF Core y SQLite).
 
-Aplicación ASP.NET Core MVC (CEMS) para descubrir eventos del campus. En esta lección existe la estructura MVC y la página `/Events` con un evento temporal (todavía sin base de datos).
+Aplicación ASP.NET Core MVC (CEMS) para descubrir eventos del campus. Incluye un catálogo público respaldado por EF Core y SQLite y fichas de evento.
 
 ## Requisitos
 
 - .NET 10 SDK
+- Herramienta local `dotnet-ef` (`dotnet tool restore`)
+
+## Base de datos
+
+```powershell
+dotnet ef database update -- --environment Development
+```
+
+Migración: `InitialCemsCatalog`. En Development, al iniciar se cargan categorías y eventos de ejemplo.
 
 ## Ejecutar
 
@@ -16,4 +25,5 @@ dotnet run
 
 ## Rutas principales
 
-- `/Events` — primera página de eventos (dato temporal desde el controlador)
+- `/Events` — catálogo público de eventos futuros publicados
+- `/Events/Details/{id}` — ficha de evento; un id inexistente o no publicado devuelve HTTP 404
