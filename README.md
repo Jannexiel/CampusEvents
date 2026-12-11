@@ -13,7 +13,7 @@ Aplicación ASP.NET Core MVC/Razor renderizada en el servidor, con ASP.NET Core 
 - `docs/Operations-SOP.md`: procedimiento de despliegue (aprobar → preflight → cambio → verificar → responder)
 - `docs/Recovery-and-Incident-Response.md`: runbook de caída/restauración y playbook de incidente de Administrator
 - `docs/Lesson09-Exercises.md`: ejercicios de la Lección 9 (regresión de autorización, presupuesto de peticiones, evidencia sin roster, tabletop)
-- `docs/ci/cems-ci.yml`: flujo de GitHub Actions (ver "CI" abajo)
+- `.github/workflows/cems-ci.yml`: flujo de GitHub Actions (ver "CI" abajo); `docs/ci/cems-ci.yml` es una copia de referencia
 
 ## Requisitos previos (observados en la máquina de desarrollo, 2026-12-08)
 
@@ -89,7 +89,7 @@ certutil -hashfile .\artifacts\CampusEvents-Release.tar SHA256
 
 ## CI (GitHub Actions)
 
-El flujo está en `docs/ci/cems-ci.yml` y debe vivir en `.github/workflows/cems-ci.yml`: restaura, compila en Release, ejecuta todas las pruebas, publica, empaqueta `cems-release.zip` y registra su SHA-256. Se dispara en pull requests a `main` y manualmente. Para activarlo, copiar el archivo a `.github/workflows/cems-ci.yml`, hacer commit en una rama y abrir un pull request a `main`; registrar la URL de la ejecución, el commit y el SHA-256 en `docs/Operations-SOP.md`.
+El flujo está en `.github/workflows/cems-ci.yml`: restaura, compila en Release, ejecuta todas las pruebas, publica, empaqueta `cems-release.zip` y registra su SHA-256. Se dispara en pull requests a `main` y manualmente. La URL de cada ejecución, el commit y el SHA-256 se registran en `docs/Operations-SOP.md`.
 
 Enlaces operativos: [Production-Readiness](docs/Production-Readiness.md) · [Operations-SOP](docs/Operations-SOP.md) · [Recovery-and-Incident-Response](docs/Recovery-and-Incident-Response.md)
 

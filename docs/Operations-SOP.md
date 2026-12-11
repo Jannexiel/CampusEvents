@@ -62,6 +62,7 @@ dotnet ef migrations list -- --environment Production
 | Published files | 48 files; no `.db`, no secrets in the published JSON |
 | Migration head | `20261209020911_EnforceCategoryNameUniqueness` |
 | Target / approver / smoke-test reference | **PENDING — LESSON 10** |
-| CI run | **PENDING**. The workflow is in `docs/ci/cems-ci.yml`; copy it to `.github/workflows/cems-ci.yml` and open a PR to `main`. CI builds its own `cems-release.zip` with its own SHA-256 tied to `GITHUB_SHA`. Use that digest for promotion |
+| CI run | **Passed** 2026-12-10: [CEMS CI #1](https://github.com/Jannexiel/CampusEvents/actions/runs/48677470082) on PR #1 (`lesson-09` → `main`), head `59498e0`, build commit (PR merge ref) `58f65305281797d25087a31bd5ec8ebf1ad38815`. Tests **119/119 passed**. Artifact `cems-release-58f6530…` (18.7 MB). **Release ZIP SHA-256 `B0814CC445814635D7D279A70F0F827A301ED3BB980030062EB364CDB5668741`**. Use this CI digest for promotion in Lesson 10 |
+| CI failure gate | 2026-12-10: [CEMS CI #2](https://github.com/Jannexiel/CampusEvents/actions/runs/48677664915) on temporary PR #2 (`ci-fallo` → `main`) with one intentional failing test. Result **Failure**: "Failed: 1, Passed: 119, Total: 120". Publish and package steps skipped, no `cems-release` artifact, only `cems-test-results`. PR #2 closed unmerged and branch `ci-fallo` deleted |
 
 > A `tar`/`zip` digest identifies these exact bytes. A new publish produces new file timestamps and therefore a different digest. That is why the approved digest is the one recorded for the retained archive (or for the CI artifact), not one recomputed from a fresh build.

@@ -43,6 +43,7 @@ SQL Server-only items (principals, `sa`, `db_owner`) are recorded as host-depend
 | `dotnet build` | Build succeeded, **0 warnings, 0 errors** |
 | `dotnet test CampusEvents.Tests\CampusEvents.Tests.csproj --list-tests` | **119** discovered cases |
 | `dotnet test CampusEvents.Tests\CampusEvents.Tests.csproj` | **119 executed, 119 passed, 0 failed, 0 skipped** ("Test Run Successful") |
+| GitHub Actions (windows-2025, 2026-12-10) | [CEMS CI #1](https://github.com/Jannexiel/CampusEvents/actions/runs/48677470082): **119 passed, 0 failed, 0 skipped**. Failure-gate run [CEMS CI #2](https://github.com/Jannexiel/CampusEvents/actions/runs/48677664915): 1 failed / 119 passed, job failed, no Release artifact |
 | Commit-time rerun | 2026-12-09 (phase D, before the commit): build 0 warnings / 0 errors; **119 passed, 0 failed, 0 skipped** (55 s) |
 
 Lesson 8 ended with 96 cases. Lesson 9 adds 23 discovered cases:
@@ -141,7 +142,7 @@ The lesson lists the reference solution's inherited tests. This repository's own
 | `NFR-REL-002`, `NFR-REL-003` | Transactions, constraints, locked writers | Refusals leave rows unchanged (tests and phase C); capacity never exceeded | VERIFIED FOR LESSON SLICE | — |
 | `NFR-COM-001`, `NFR-COM-002` | Razor + project CSS | Installed browsers: Edge 158.0.4370.61, Chrome 158.0.8127.108. Built-in browser (Chromium) at desktop and 375 px widths in Lessons 5–9 | PARTIAL | See "Browser and accessibility" |
 | `AC-011` | All NFR families above | Combined status | PARTIAL | Open: focus outline; deployed checks |
-| `AC-012` | Release artifact; CI workflow | Release publish + SHA-256 recorded in `Operations-SOP.md`. CI file prepared (`docs/ci/cems-ci.yml`), not yet run on GitHub | PARTIAL | Live URL, migration, startup and smoke: **NOT EXECUTED**, Lesson 10 |
+| `AC-012` | Release artifact; `.github/workflows/cems-ci.yml` | Local Release publish + SHA-256 (`Operations-SOP.md`). GitHub Actions 2026-12-10: [CEMS CI #1](https://github.com/Jannexiel/CampusEvents/actions/runs/48677470082) passed on PR #1 (119/119; Release ZIP SHA-256 `B0814CC4…8741`). Failure gate: [CEMS CI #2](https://github.com/Jannexiel/CampusEvents/actions/runs/48677664915) failed with 1 intentional failing test (120 total), and no Release artifact was produced | PARTIAL | Live URL, migration, startup and smoke: **NOT EXECUTED**, Lesson 10 |
 | `AC-013` | Root `README.md` | Rewritten with the actual layout, SDK, TargetFramework, EF tool, user secrets, migrations, tests, Release, CI and doc links. Commands match the ones executed in this lesson | VERIFIED FOR LESSON SLICE | — |
 
 ## Browser and accessibility (Lesson 9)
