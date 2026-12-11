@@ -1,6 +1,5 @@
 using CampusEvents.Data;
 using CampusEvents.Models;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace CampusEvents.Services;
@@ -27,9 +26,8 @@ public class RegistrationService
 
     public async Task<RegistrationAttemptStatus> TryRegisterAsync(string userId, int eventId)
     {
-        // SQLite has no row-level UPDLOCK/HOLDLOCK. Microsoft.Data.Sqlite starts this transaction with
-        // BEGIN IMMEDIATE, which takes the database write lock before the Event is read, so every
-        // coordinated writer (Register, Edit, DeleteConfirmed) makes its decision one at a time.
+        // EventWriteLock takes the Event row lock (SQL Server UPDLOCK, HOLDLOCK) or the SQLite write lock
+        // (BEGIN IMMEDIATE) inside this transaction, so every coordinated writer decides one at a time.
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         var eventItem = await EventWriteLock.LoadAsync(_context, eventId);
@@ -91,8 +89,6 @@ public class RegistrationService
 
     private static bool IsUniqueRegistrationViolation(DbUpdateException exception)
     {
-        // SQLite: SQLITE_CONSTRAINT (19) with extended code SQLITE_CONSTRAINT_UNIQUE (2067).
-        return exception.InnerException is SqliteException sqliteException &&
-            sqliteException.SqliteErrorCode == 19 && sqliteException.SqliteExtendedErrorCode == 2067;
+        return DatabaseErrors.IsUniqueRegistration(exception);
     }
 }

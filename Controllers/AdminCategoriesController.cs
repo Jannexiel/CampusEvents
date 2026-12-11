@@ -4,7 +4,6 @@ using CampusEvents.Security;
 using CampusEvents.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace CampusEvents.Controllers;
@@ -184,9 +183,15 @@ public class AdminCategoriesController : Controller
 
         var candidateName = model.Name.Trim();
 
-        var duplicateExists = await _context.Categories.AsNoTracking()
-            .AnyAsync(category => (!excludedCategoryId.HasValue || category.Id != excludedCategoryId.Value) &&
-                EF.Functions.Collate(category.Name, ApplicationDbContext.CategoryNameCollation) == candidateName);
+        var others = _context.Categories.AsNoTracking()
+            .Where(category => !excludedCategoryId.HasValue || category.Id != excludedCategoryId.Value);
+
+        // SQLite compares with the explicit NOCASE collation; SQL Server / Azure SQL compare with the database's
+        // case-insensitive default collation (NOCASE is not a SQL Server collation name).
+        var duplicateExists = _context.Database.IsSqlite()
+            ? await others.AnyAsync(category =>
+                EF.Functions.Collate(category.Name, ApplicationDbContext.CategoryNameCollation) == candidateName)
+            : await others.AnyAsync(category => category.Name == candidateName);
 
         if (duplicateExists)
         {
@@ -194,21 +199,14 @@ public class AdminCategoriesController : Controller
         }
     }
 
-    // SQLite reports a unique-index conflict as SQLITE_CONSTRAINT (19) / SQLITE_CONSTRAINT_UNIQUE (2067)
-    // and names the constrained column ("UNIQUE constraint failed: Categories.Name"), not the index.
+    // Provider-specific constraint codes are classified in DatabaseErrors (SQLite and SQL Server).
     private static bool IsUniqueCategoryNameViolation(DbUpdateException exception)
     {
-        return exception.InnerException is SqliteException error && error.SqliteErrorCode == 19 &&
-            error.SqliteExtendedErrorCode == 2067 &&
-            error.Message.Contains("Categories.Name", StringComparison.OrdinalIgnoreCase);
+        return DatabaseErrors.IsUniqueCategoryName(exception);
     }
 
-    // SQLite does not name the foreign key in its error ("FOREIGN KEY constraint failed"). A RESTRICT parent
-    // delete is reported as 19/1811 (SQLITE_CONSTRAINT_TRIGGER); 787 is SQLITE_CONSTRAINT_FOREIGNKEY.
     private static bool IsEventCategoryReferenceViolation(DbUpdateException exception)
     {
-        return exception.InnerException is SqliteException error && error.SqliteErrorCode == 19 &&
-            (error.SqliteExtendedErrorCode == 1811 || error.SqliteExtendedErrorCode == 787) &&
-            error.Message.Contains("FOREIGN KEY", StringComparison.OrdinalIgnoreCase);
+        return DatabaseErrors.IsEventCategoryReference(exception);
     }
 }

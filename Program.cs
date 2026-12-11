@@ -14,8 +14,12 @@ builder.Services.AddControllersWithViews();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
 
+// Development and the automated tests use SQLite; the deployed application uses Azure SQL
+// (Database__Provider=SqlServer). Schema changes are never applied by the web process.
+var databaseProvider = DatabaseProvider.Resolve(builder.Configuration);
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlite(connectionString));
+    DatabaseProvider.Configure(options, databaseProvider, connectionString));
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
@@ -107,6 +111,16 @@ builder.Services.AddHttpLogging(options =>
 });
 
 var app = builder.Build();
+
+// One-time, operator-run production Administrator bootstrap (never an HTTP endpoint):
+//   dotnet CampusEvents.dll bootstrap-admin
+// with Bootstrap__AdminEmail and Bootstrap__AdminPassword supplied only in the operator's own environment.
+if (args.Contains(ProductionBootstrap.CommandName, StringComparer.OrdinalIgnoreCase))
+{
+    using var bootstrapScope = app.Services.CreateScope();
+    Environment.ExitCode = await ProductionBootstrap.RunAsync(bootstrapScope.ServiceProvider, app.Configuration);
+    return;
+}
 
 app.UseHttpLogging();
 
