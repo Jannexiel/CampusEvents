@@ -94,3 +94,18 @@ This is allowed by the current rules: an Organizer+Administrator may read a fore
 **Self-grant prohibition vs independent governance.** Blocking self-grant in `GrantOrganizer` stops the direct path. It does not stop an Administrator who can create or promote a second account they control, reset its credentials, or change the role tables or the deployed code. Independent governance helps only if the requester cannot control the approvers, the policy or the role store. This lesson **documents** the limitation; it does not implement a new privilege system.
 
 The tabletop record for this scenario is in [`Lesson09-Exercises.md`](Lesson09-Exercises.md).
+
+---
+
+## Part C — Lesson 10 host specifics (Azure)
+
+| Step | Azure equivalent |
+| --- | --- |
+| R0–R2 | `https://cems-jannexiel.azurewebsites.net/Events`; App Service logs (`az webapp log download` or Log stream). Never paste connection strings or cookies into tickets |
+| R1 | Deployed artifact: `Operations-SOP.md` Lesson 10 release record (commit `5fe0d93`, SHA-256 `708bf223…bbe74`) or the `CEMS Azure Deploy` run summary |
+| R3 | Check the `ConnectionStrings__DefaultConnection` setting **exists** (do not print it); SQL firewall rules for the **current** Web App outbound IPs; free-offer database may be **auto-paused** after the monthly free limit (expected, not an outage of the code) |
+| R4 | `SELECT MigrationId FROM __EFMigrationsHistory` as `cemsadmin`; expected `20261211004534_InitialSqlServer` |
+| R5–R7 | Azure SQL point-in-time restore **to a new database name** in the same server, validate, then switch the connection string. Never restore over `cemsdb` first |
+| Code rollback | Redeploy the previous ZIP with `az webapp deploy`, or revert on `main` so the pipeline redeploys. **Replacing the ZIP does not undo a migration**: schema changes stay until a reviewed down-migration or a database restore |
+
+**Rehearsal status (Lesson 10):** an Azure point-in-time restore was **not executed** (no second database was created, to keep cost at zero). The isolated SQLite restore rehearsal from Lesson 9 remains the executed evidence. Status: **UNEXECUTED on Azure**.

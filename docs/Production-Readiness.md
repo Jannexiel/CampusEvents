@@ -1,4 +1,4 @@
-# CEMS — Production-Readiness Register (Lesson 9)
+# CEMS — Production-Readiness Register (Lessons 9–10)
 
 This register records the operational decisions and the evidence needed to run CEMS safely. It is separate from the SRS acceptance record in `docs/Project1-Traceability.md`. No IDs are invented for SRS requirements here.
 
@@ -202,3 +202,65 @@ The full transitive list is in the phase A log (`dotnet list package --include-t
 | Incident response | Security/operations owner | Playbook + tabletop (`docs/Lesson09-Exercises.md`) | Owners to be named by the instructor/institution |
 
 **Decision (2026-12-09):** the Release artifact is **ready for handoff to Lesson 10 deployment**. It must **not be promoted to a public production host** until the BLOCKED items above have named owners and decisions. `AC-012` remains PARTIAL.
+
+## 10. Lesson 10 host decisions and observations (Azure, 2026-12-10 / 2026-12-11)
+
+Sections 1–9 above are the Lesson 9 register and stay unchanged. This section records what the Lesson 10 host now provides. Where it conflicts with an earlier row, this section is current.
+
+### 10.1 Resource inventory (single resource group)
+
+| Resource | Name | Region | Tier / cost | Notes |
+| --- | --- | --- | --- | --- |
+| Subscription | Azure for Students (full offer, not Starter), role Owner | — | $100 credit | Subscription ID kept private (GitHub secret only) |
+| Budget | `cems-budget` | — | $10/month, alerts at 50 % ($5) and 100 % ($10) to subscription Owners | Created 2026-12-10 |
+| Resource group | `rg-cems-jannexiel` | North Central US (metadata) | free | Only CEMS resources |
+| SQL logical server | `cems-sql-jannexiel-francecentral` | France Central | free | Admin login `cemsadmin` (not `sa`), TLS 1.2 minimum, public network access with firewall rules only |
+| SQL database | `cemsdb` | France Central | **Free offer**, `GP_S_Gen5` serverless, `useFreeLimit=true`, **AutoPause** on exhaustion, local backup redundancy | Basic fallback not needed |
+| App Service plan | `plan-cems-jannexiel` | Brazil South | **Windows Free F1** | No scale-out / Always On |
+| Web App | `cems-jannexiel` | Brazil South | (plan) | `.NET v10.0`, HTTPS only, TLS 1.2, FTPS disabled, filesystem logging on |
+| Managed identity | `id-cems-github` | Brazil South | free | GitHub OIDC deployment identity |
+
+**Region constraint.** Allowed regions are limited by subscription policy. SQL server creation was refused in three of them and Windows F1 had no quota in three of them, so the database and the Web App ended up in different regions. Accepted for the course; for real production both would move to one region.
+
+### 10.2 Configuration inventory on the host (names only)
+
+| Setting | Where | Value source / owner |
+| --- | --- | --- |
+| `ASPNETCORE_ENVIRONMENT` | App Service app setting | `Production` |
+| `Database__Provider` | App Service app setting | `SqlServer` |
+| `Application__TimeZoneId` | App Service app setting | `SA Western Standard Time` (UTC−04, no DST), chosen by the student operator (UTC−04 audience). Institutional policy owner still to confirm |
+| `ConnectionStrings__DefaultConnection` | App Service app setting (secret) | `cems_runtime` contained user, `Encrypt=True`, `TrustServerCertificate=False`. Typed by the operator into a hidden prompt; never printed, never in Git |
+| Data Protection key ring | App Service default (`%HOME%\ASP.NET\DataProtection-Keys`, persistent storage outside `wwwroot`) | Observed: a sign-in cookie survived `az webapp restart` (2026-12-11 04:24Z). Single F1 instance |
+| Development seeding | Not active (`IsDevelopment()` false) | Production Administrator created only with `bootstrap-admin` |
+
+### 10.3 Privilege matrix — now applicable
+
+| Authority | Identity on the host | Can | Cannot | Evidence |
+| --- | --- | --- | --- | --- |
+| Azure resource administrator | Student account (Owner) | Create resources, role assignments | — (scope: subscription) | Used only for provisioning |
+| SQL server administrator / migration operator | `cemsadmin` (SQL auth) | DDL; apply EF migrations; create users | Not used by the app | Migrations applied twice (second run no-op) from Cloud Shell |
+| Application runtime principal | Contained user `cems_runtime` | `db_datareader` + `db_datawriter` | DDL (`CREATE TABLE` → Msg 262) | 10/10 setup checks 2026-12-10; live workflows ran with this user |
+| CEMS Administrator (application role) | Production Administrator account (e-mail kept out of the repository), created by `bootstrap-admin` | Admin features in CEMS | Anything in Azure or SQL | Exactly one Administrator; command idempotent; no password in output |
+| GitHub deployment identity | `id-cems-github` via OIDC, subject `repo:Jannexiel/CampusEvents:ref:refs/heads/main` | Deploy to `cems-jannexiel` (**Website Contributor**, Web App scope) | Subscription-wide changes, SQL schema, secrets | `az role assignment list`: one assignment, Web App scope |
+
+### 10.4 Network
+
+- SQL firewall: **23 rules**, one per Web App possible outbound IP (`webapp-<ip>`). No `0.0.0.0` "Allow Azure services" rule. All temporary client rules (`temp-client-pc`, `temp-client-pc-2`, `temp-cloudshell`) were **removed** after migrations (verified: `temp: []`).
+- A widened ISP range rule was proposed during setup and **refused**; only single-IP rules were used.
+
+### 10.5 Operational control register — Lesson 10 updates
+
+| Control ID | Lesson 10 observation | Status |
+| --- | --- | --- |
+| `OPS-PRIV` | Distinct runtime (`cems_runtime`), migration/admin (`cemsadmin`), CEMS Administrator and GitHub deployment identities. Runtime DDL refused | VERIFIED (host) |
+| `OPS-SECRETS` | Secrets in App Service settings only; HTTPS only, HTTP → 301, HSTS 30 days, TLS 1.2; key ring persists across restart. **Open:** antiforgery cookie lacks `Secure` on the host (see `Project1-Traceability.md`, `AC-011`) | PARTIAL |
+| `OPS-HTTP-LOG` | Host sink = App Service filesystem logs (owner: student operator, retention: platform default). Scan of 19 files: no passwords, connection strings, e-mails or cookie values | VERIFIED (host scan) / retention `BLOCKED—POLICY UNDECIDED` |
+| `OPS-SUPPLY` | Deployed commit `5fe0d93`, ZIP SHA-256 `708bf223…bbe74`; CI 127/127 for the lesson-10 code | VERIFIED |
+| `OPS-RECOVERY` | Azure SQL automatic backups (local redundancy) exist for the database; no restore rehearsed on Azure | NOT EXECUTED on Azure (local rehearsal from Lesson 9 stands) |
+| `OPS-ACCOUNT` | Same code as Lesson 9; production budget not tuned for campus NAT | `BLOCKED—HOST POLICY` |
+
+### 10.6 Cleanup plan
+
+Do **not** delete anything while the live URL is needed for grading. After grading and explicit approval: delete the resource group `rg-cems-jannexiel` (removes the Web App, plan, SQL server, database and the managed identity), delete the budget if no longer wanted, and remove the GitHub secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and the variable `AZURE_WEBAPP_NAME`. Deleting the resource group destroys the database irreversibly.
+
+**Decision (2026-12-11):** CEMS is deployed and verified on the course host for the bounded Lesson 10 scope. It is **not** a hardened public production service: the Secure-cookie finding, cross-region placement, F1 limits, undecided retention/RPO/RTO and named owners remain open.

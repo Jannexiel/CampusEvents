@@ -2,7 +2,7 @@
 
 **Acceptance baseline:** approved SRS v1.4.0, including CR-005, `AC-001`–`AC-013`.
 
-**Inherited records:** Lessons 5–8 are kept unchanged, with their original dates and environments, in [`SRS-Traceability.md`](SRS-Traceability.md). This file adds the final Lesson 9 reconciliation.
+**Inherited records:** Lessons 5–8 are kept unchanged, with their original dates and environments, in [`SRS-Traceability.md`](SRS-Traceability.md). This file adds the final Lesson 9 reconciliation and the Lesson 10 cloud-deployment evidence (section "Lesson 10 — cloud deployment evidence").
 
 **Operational controls:** they are recorded separately in [`Production-Readiness.md`](Production-Readiness.md).
 
@@ -145,6 +145,53 @@ The lesson lists the reference solution's inherited tests. This repository's own
 | `AC-012` | Release artifact; `.github/workflows/cems-ci.yml` | Local Release publish + SHA-256 (`Operations-SOP.md`). GitHub Actions 2026-12-10: [CEMS CI #1](https://github.com/Jannexiel/CampusEvents/actions/runs/48677470082) passed on PR #1 (119/119; Release ZIP SHA-256 `B0814CC4…8741`). Failure gate: [CEMS CI #2](https://github.com/Jannexiel/CampusEvents/actions/runs/48677664915) failed with 1 intentional failing test (120 total), and no Release artifact was produced | PARTIAL | Live URL, migration, startup and smoke: **NOT EXECUTED**, Lesson 10 |
 | `AC-013` | Root `README.md` | Rewritten with the actual layout, SDK, TargetFramework, EF tool, user secrets, migrations, tests, Release, CI and doc links. Commands match the ones executed in this lesson | VERIFIED FOR LESSON SLICE | — |
 
+## Lesson 10 — cloud deployment evidence (2026-12-10 / 2026-12-11)
+
+The Lesson 9 records above are kept unchanged with their original dates. This section adds the deployed-environment evidence. Where a Lesson 10 row and a Lesson 9 row disagree, the Lesson 10 row is the current status.
+
+### Evidence context
+
+| Field | Value |
+| --- | --- |
+| Dates | 2026-12-10 21:00 – 2026-12-11 00:30 (America/La_Paz, UTC−04) |
+| Deployment paths executed | **Manual** (operator-initiated Azure CLI in Azure Cloud Shell; the portal was used for the subscription check). **Hybrid**: OIDC trust, scoped role, GitHub secrets and variable configured; the `CEMS Azure Deploy` run itself needs a merge to `main` (see `AC-012`). **Automated (Bicep)** and **AI agent-assisted (Codex Web)**: not executed |
+| Live URL | https://cems-jannexiel.azurewebsites.net |
+| Source commit deployed | `5fe0d93298e2677fc667079658e1cc6101cd1b94` (branch `lesson-10`, "Lesson 10: CI runs SQL Server provider tests on LocalDB and records the ZIP checksum file") |
+| Release ZIP | `dotnet publish CampusEvents.csproj -c Release` in Cloud Shell (.NET SDK 10.0.405), zipped; SHA-256 `708bf223d8e569444632d355ff521f4f2f9bb6263735db09400e0e941a7bbe74` |
+| CI for the lesson-10 code | [CEMS CI on PR #3](https://github.com/Jannexiel/CampusEvents/actions/runs/48687988387): **127 passed, 0 skipped** (119 inherited + 8 SQL Server provider tests on LocalDB). Build commit `0f671bf580da9136603af92e58aa719910e9882c`, CI Release ZIP SHA-256 `B6B29847FA81103EB67595A1597906A9959F3A95E8A1021207B026CE50E11FA4` |
+| Database | Azure SQL `cemsdb` (free offer, General Purpose serverless `GP_S_Gen5`, `useFreeLimit=true`, exhaustion behavior **AutoPause**) on logical server `cems-sql-jannexiel-francecentral` (France Central) |
+| Schema | `__EFMigrationsHistory` = `20261211004534_InitialSqlServer` (SQL Server migration history, `SqlServerMigrationsDbContext`) |
+| Host | Windows App Service `cems-jannexiel`, plan `plan-cems-jannexiel` **Free F1**, Brazil South, `.NET v10.0`, HTTPS only, minimum TLS 1.2, FTPS disabled |
+| Data used | Fictional only: category "Academic", event "L10 Azure Verification Seminar", one Participant test account, the production Administrator account |
+
+**Platform adaptations (Lesson 10).**
+
+- The lesson text targets `net11.0` / ASP.NET Core 11. This repository targets `net10.0`, so the Web App runtime is `dotnet:10` (App Service lists .NET 10 LTS for Windows).
+- The free SQL offer was available, so the instructor's authorized fallback (upgrade to Basic with $5 of credit) was **not needed**; no credit was spent on the database.
+- Region: the subscription policy allows only `canadacentral`, `belgiumcentral`, `brazilsouth`, `francecentral` and `northcentralus`. New SQL servers were refused in North Central US, Canada Central and Brazil South (`RegionDoesNotAllowProvisioning`) and accepted in France Central. Windows F1 had quota 0 in France Central, North Central US and Canada Central and was created in Brazil South. The Web App and the database are therefore in different regions (higher latency, cross-region traffic); this is a recorded constraint, not a choice.
+- `az appservice plan create` now defaults to Linux; the first F1 plan was created as Linux, deleted while empty, and recreated with `--is-linux false`.
+- Migrations and the runtime user were applied from Azure Cloud Shell (fixed outbound IP) because the student's ISP changed the public IP on every connection (72.50.2.161, 72.50.3.114, 72.50.0.138), which made a single-IP firewall rule unusable from the workstation.
+
+### Requirement and acceptance records (Lesson 10)
+
+| Requirement / Reference | Verification / Evidence (observed on the deployed URL unless stated) | Status | Notes |
+| --- | --- | --- | --- |
+| `UC-001`, `AC-001` | `/Events` 200 over HTTPS; HTTP → 301 to HTTPS. Empty catalog showed the no-match message. After publishing: "Showing 1–1 of 1 events", Category filter lists "Academic". `/Events/Details/1` 200 with capacity/remaining; `/Events/Details/999` 404 | VERIFIED FOR LESSON SLICE | 10/25/50 paging needs more than 10 Events to be exercised live; paging logic is covered by the 127 CI tests |
+| `UC-002`, `AC-002` | Participant account created on the live site; anonymous Details shows "Log in before registering"; login with `returnUrl` returned to the requested page; generic "Invalid login attempt." for an unknown account | VERIFIED FOR LESSON SLICE | — |
+| `UC-005`, `AC-003` | Administrator granted Organizer to itself (dual role) on `/AdminUsers`; after re-login, Create Event (capacity 1) → Draft; Publish → "was published" and visible in the public catalog | VERIFIED FOR LESSON SLICE | Role claims refresh at sign-in: the new role was only effective after logging in again |
+| `UC-003`, `UC-004`, `AC-004` | Participant registered → listed in My Registrations; Details showed "Current registrations 1 / Remaining capacity 0"; a second POST to `/Registrations/Register/1` → "You are already registered for this Event." and the count stayed 1 | VERIFIED FOR LESSON SLICE | Participant self-cancel and a second Participant ("No places") were not repeated live; covered by CI |
+| `AC-005` | Create "ACADEMIC" when "Academic" exists → "A Category with this name already exists." (SQL Server: no `NOCASE`; plain equality under the database's case-insensitive collation). Delete of the in-use Category → "currently used by one or more Events and cannot be deleted" | VERIFIED FOR LESSON SLICE | — |
+| `UC-006`, `AC-006` | Organizer+Administrator opened the roster of its own Event: participant listed with registration time. Participant → `/Events/Registrations/1` refused (redirect to `/Account/AccessDenied`) | VERIFIED FOR LESSON SLICE | An ordinary Organizer reading a **foreign** roster was not exercised live (only one Organizer account exists on the host); covered by CI tests |
+| `UC-007`, `UC-008`, `AC-007` | Admin category create; Organizer grant; `/Admin/Events` "Cancel Event" → status **Cancelled**, Organizer still "CEMS Administrator", registration count kept, event removed from the public catalog. Participant → `/Admin`, `/AdminCategories`, `/Events/Manage` refused | VERIFIED FOR LESSON SLICE | `/Account/AccessDenied` returns **404** (no view exists); access is denied correctly but the user sees an empty page. Usability finding, not changed in this lesson |
+| `NFR-REL-001`, `AC-008` | `az webapp restart` at 2026-12-11T03:36:53Z: the published Event was still listed. Second restart at 04:24:15Z: Event and Registration still present, and the Administrator sign-in cookie issued before the restart still opened `/Admin` (200) and `/Registrations/Mine` (200) | VERIFIED FOR LESSON SLICE | A redeploy of a new ZIP has not happened yet; the hybrid run will provide it |
+| `AC-009`, `NFR-SEC-005` | Unknown route → 404; no exception text seen in any live response | PARTIAL | A forced 500 was not induced on the graded live app (lesson: no live fault injection without approval) |
+| `AC-010` | CI on PR #3: 127/127 on LocalDB (SQL Server provider). Local 2026-12-10: 127/127 with `CEMS_TEST_SQLSERVER` set, 119 pass + 8 skipped without it | VERIFIED FOR LESSON SLICE | — |
+| Runtime SQL authority (`OPS-PRIV`) | Contained user `cems_runtime`: roles exactly `db_datareader`, `db_datawriter`; reads `Categories`; `CREATE TABLE` → **Msg 262 "CREATE TABLE permission denied"**. The live app runs with this user (all workflows above) | VERIFIED FOR LESSON SLICE | Migrations were applied with `cemsadmin`, never with the runtime user |
+| `NFR-SEC-004` | Connection string only in App Service app settings (name `ConnectionStrings__DefaultConnection`, value never printed); no secrets in Git; GitHub holds only OIDC identifiers | VERIFIED FOR LESSON SLICE | — |
+| Logs | App Service filesystem logs downloaded after a restart: 19 files; 0 lines with `Password=`, 0 with `Server=tcp`, 0 with participant/admin e-mail domains, 0 with an Identity cookie value. Event log shows a clean shutdown/start | VERIFIED FOR LESSON SLICE | — |
+| `AC-011` | HTTPS, HSTS (`max-age=2592000`), `X-Frame-Options: SAMEORIGIN` observed. **Finding:** the antiforgery cookie is issued **without `Secure`** on the HTTPS host (`samesite=strict; httponly`); the platform's ARR cookies carry `Secure`. The app sees the forwarded request as HTTP, so `SameAsRequest` cookies are not marked Secure | PARTIAL | Recommended fix (not applied): `CookieSecurePolicy.Always` for the Identity and antiforgery cookies outside Development, or forwarded headers for the App Service front end, then re-verify |
+| `AC-012` | Manual path: tested artifact deployed with `az webapp deploy`, commit + SHA-256 recorded, live checks above. Hybrid path: user-assigned identity `id-cems-github`, federated credential `repo:Jannexiel/CampusEvents:ref:refs/heads/main`, **Website Contributor** scoped to the Web App only, secrets `AZURE_CLIENT_ID` / `AZURE_TENANT_ID` / `AZURE_SUBSCRIPTION_ID` and variable `AZURE_WEBAPP_NAME` set; no client secret or publish profile | PARTIAL | The `CEMS Azure Deploy` run (CI → OIDC login → ZIP deploy → smoke test) requires merging to `main`; not executed at the time of this record |
+
 ## Browser and accessibility (Lesson 9)
 
 Built-in browser (Chromium 156.0.8078.129 in the Claude desktop app), 2026-12-09, Development app on `http://localhost:5299`, anonymous Visitor.
@@ -162,4 +209,4 @@ Built-in browser (Chromium 156.0.8078.129 in the Claude desktop app), 2026-12-09
 
 ## Operational controls
 
-See `Production-Readiness.md` §8 (`OPS-ACCOUNT`, `OPS-HTTP-LOG`, `OPS-PRIV`, `OPS-SECRETS`, `OPS-DATA`, `OPS-SUPPLY`, `OPS-RECOVERY`). Host-dependent controls are pending or blocked for Lesson 10 and are not marked VERIFIED from local evidence.
+See `Production-Readiness.md` §8 (`OPS-ACCOUNT`, `OPS-HTTP-LOG`, `OPS-PRIV`, `OPS-SECRETS`, `OPS-DATA`, `OPS-SUPPLY`, `OPS-RECOVERY`). Host-dependent controls are pending or blocked for Lesson 10 and are not marked VERIFIED from local evidence. Lesson 10 host results: `Production-Readiness.md` §10.

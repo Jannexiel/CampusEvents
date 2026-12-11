@@ -85,11 +85,37 @@ tar -cf .\artifacts\CampusEvents-Release.tar -C .\artifacts\CampusEvents-Release
 certutil -hashfile .\artifacts\CampusEvents-Release.tar SHA256
 ```
 
-`artifacts/` está ignorado por git. Registrar commit, SHA-256 y resultados de pruebas en `docs/Operations-SOP.md`. El host aprobado debe aportar `ConnectionStrings__DefaultConnection`, `ASPNETCORE_ENVIRONMENT=Production` y `Application__TimeZoneId` por su configuración protegida (nunca en el repositorio). El despliegue, la migración y la verificación en vivo se hacen en la Lección 10.
+`artifacts/` está ignorado por git. Registrar commit, SHA-256 y resultados de pruebas en `docs/Operations-SOP.md`. El host aprobado debe aportar `ConnectionStrings__DefaultConnection`, `ASPNETCORE_ENVIRONMENT=Production` y `Application__TimeZoneId` por su configuración protegida (nunca en el repositorio). El despliegue en Azure de la Lección 10 se describe en la sección siguiente.
+
+## Azure SQL y despliegue en Azure (Lección 10)
+
+La app tiene dos proveedores de base de datos, elegidos con `Database__Provider`:
+
+- `Sqlite` (por defecto): Development y la mayoría de las pruebas.
+- `SqlServer`: producción en Azure SQL. Tiene su propio historial de migraciones en `Migrations/SqlServer` (contexto `SqlServerMigrationsDbContext`).
+
+```powershell
+# Migraciones de SQL Server (las aplica el operador con la identidad de administración, nunca la app)
+$env:ConnectionStrings__DefaultConnection = "<conexión de administración, fuera de Git>"
+dotnet ef database update --context SqlServerMigrationsDbContext
+Remove-Item Env:ConnectionStrings__DefaultConnection
+
+# Administrador de producción (idempotente; no es un endpoint HTTP)
+dotnet CampusEvents.dll bootstrap-admin   # con Bootstrap__AdminEmail y Bootstrap__AdminPassword en el entorno
+```
+
+Pruebas contra SQL Server: definir `CEMS_TEST_SQLSERVER` con una conexión a un servidor desechable (LocalDB en CI). Sin esa variable, las 8 pruebas de SQL Server se omiten.
+
+**Entorno desplegado:** <https://cems-jannexiel.azurewebsites.net> (Windows App Service F1 + Azure SQL, oferta gratis).
+
+- **Configuración del host:** `ASPNETCORE_ENVIRONMENT=Production`, `Database__Provider=SqlServer`, `Application__TimeZoneId`, `ConnectionStrings__DefaultConnection` (usuario `cems_runtime`, solo lectura y escritura de datos). Todo vive en la configuración de App Service, nunca en el repositorio.
+- **Despliegue manual:** `az webapp deploy --type zip` con el ZIP probado. Se registran el commit y el SHA-256.
+- **Despliegue híbrido:** `.github/workflows/cems-deploy-azure.yml`. Al hacer merge a `main` corre primero `cems-ci.yml`; solo si pasa, inicia sesión en Azure por OIDC (identidad `id-cems-github`, rol Website Contributor sobre la Web App) y despliega ese mismo ZIP. No hay secretos de cliente ni perfiles de publicación.
+- **Evidencia y procedimientos:** `docs/Project1-Traceability.md` (sección Lección 10), `docs/Operations-SOP.md`, `docs/Production-Readiness.md` §10, `docs/Lesson10-Exercises.md`.
 
 ## CI (GitHub Actions)
 
-El flujo está en `.github/workflows/cems-ci.yml`: restaura, compila en Release, ejecuta todas las pruebas, publica, empaqueta `cems-release.zip` y registra su SHA-256. Se dispara en pull requests a `main` y manualmente. La URL de cada ejecución, el commit y el SHA-256 se registran en `docs/Operations-SOP.md`.
+El flujo está en `.github/workflows/cems-ci.yml`: restaura, compila en Release, ejecuta todas las pruebas, publica, empaqueta `cems-release.zip` y registra su SHA-256. Se dispara en pull requests a `main`, manualmente y como primer paso del despliegue a Azure (`cems-deploy-azure.yml`). Desde la Lección 10 también ejecuta las pruebas de SQL Server sobre LocalDB (127 en total) y guarda `cems-release.sha256`. La URL de cada ejecución, el commit y el SHA-256 se registran en `docs/Operations-SOP.md`.
 
 Enlaces operativos: [Production-Readiness](docs/Production-Readiness.md) · [Operations-SOP](docs/Operations-SOP.md) · [Recovery-and-Incident-Response](docs/Recovery-and-Incident-Response.md)
 
