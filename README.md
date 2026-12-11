@@ -110,7 +110,7 @@ Pruebas contra SQL Server: definir `CEMS_TEST_SQLSERVER` con una conexión a un 
 
 - **Configuración del host:** `ASPNETCORE_ENVIRONMENT=Production`, `Database__Provider=SqlServer`, `Application__TimeZoneId`, `ConnectionStrings__DefaultConnection` (usuario `cems_runtime`, solo lectura y escritura de datos). Todo vive en la configuración de App Service, nunca en el repositorio.
 - **Despliegue manual:** `az webapp deploy --type zip` con el ZIP probado. Se registran el commit y el SHA-256.
-- **Despliegue híbrido:** `.github/workflows/cems-deploy-azure.yml`. Al hacer merge a `main` corre primero `cems-ci.yml`; solo si pasa, inicia sesión en Azure por OIDC (identidad `id-cems-github`, rol Website Contributor sobre la Web App) y despliega ese mismo ZIP. No hay secretos de cliente ni perfiles de publicación.
+- **Despliegue híbrido:** `.github/workflows/cems-deploy-azure.yml`. Al hacer merge a `main` corre primero `cems-ci.yml`; solo si pasa, inicia sesión en Azure por OIDC (identidad `id-cems-github`, rol Website Contributor sobre la Web App) y despliega ese mismo ZIP (variables `AZURE_WEBAPP_NAME` y `AZURE_RESOURCE_GROUP`). No hay secretos de cliente ni perfiles de publicación. Primera ejecución correcta: CEMS Azure Deploy #2 (commit `c15886e`).
 - **Evidencia y procedimientos:** `docs/Project1-Traceability.md` (sección Lección 10), `docs/Operations-SOP.md`, `docs/Production-Readiness.md` §10, `docs/Lesson10-Exercises.md`.
 
 ## CI (GitHub Actions)
